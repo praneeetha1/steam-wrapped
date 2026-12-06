@@ -4,7 +4,17 @@ A year in review for your Steam library!!
 
 Try it: https://steam-wrapped-zq2l.onrender.com/
 
-The site runs on a free server that sleeps when nobody is using it, so the first visit can take up to a minute to load.
+
+## what data it usees/ privacy 
+This doesnt pull any data of youre that you put in, solely runs locally to show simplye python scripts; 
+
+
+optional extras make it more accurate 
+uses the config file for you gaming behavious, from your Steam folder adds family-shared games and the date you last played each game. and if needed you can uplaod the html from your pushchase histroy page, to get your spending overview;
+if unsure how to upload this, dw, they are menton clearly; giving a detailed step by step in the website itself
+
+- Your profile and game details must be set to Public for the site to read them.
+- Nothing is stored. The server reads your public library, builds the result and forgets it.
 
 ## What data it uses / privacy
 
