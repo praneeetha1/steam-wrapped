@@ -1,16 +1,25 @@
 # Steam Wrapped
 
-A year in review for your Steam library, in the style of a music app's yearly recap.
+A year in review for your Steam library!!
 
 Try it: https://steam-wrapped-zq2l.onrender.com/
 
-The site runs on a free server that sleeps when nobody is using it, so the first visit can take up to a minute to load.
+
+## what data it usees/ privacy 
+This doesnt pull any data of youre that you put in, solely runs locally to show simplye python scripts; 
+
+
+optional extras make it more accurate 
+uses the config file for you gaming behavious, from your Steam folder adds family-shared games and the date you last played each game. and if needed you can uplaod the html from your pushchase histroy page, to get your spending overview;
+if unsure how to upload this, dw, they are menton clearly; giving a detailed step by step in the website itself
+
+- Your profile and game details must be set to Public for the site to read them.
+- Nothing is stored. The server reads your public library, builds the result and forgets it.
 
 ## Why I made this
 
-Steam already has its own yearly recap, Steam Replay. I know it exists. I wanted to work on something fun and build my own version from scratch, with my own drawings and my own take on the numbers.
-
-This is a fan project. It is not affiliated with Valve or Steam.
+I know Steam Replay exists, but, I wanted to work on something fun and build my own version from scratch, with my own drawings/animations and my own take on the numbers.
+This is a fan project.
 
 ## What you get
 
@@ -25,15 +34,8 @@ Paste your Steam profile link and the site walks you through eight screens:
 7. A receipt for your year, with cost per hour
 8. What to play next, based on your wishlist and your top games
 
-Two optional extras make it more accurate. Both are read in your browser and are never uploaded as files:
 
-- **`localconfig.vdf`** from your Steam folder adds family-shared games and the date you last played each game.
-- **Your saved Purchase History page** turns the receipt into what you actually paid, per purchase, with how much you saved.
-
-## Privacy
-
-- Your profile and game details must be set to Public for the site to read them.
-- Nothing is stored. The server reads your public library, builds the result and forgets it.
+# if you want to deploy locally and want to undertand the build,... 
 
 ## How it works
 
