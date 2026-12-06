@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam Wrapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Beth+Ellen&family=Cabin+Sketch:wght@700&family=DM+Mono:ital@0;1&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Flow v2 from the Figma file: navy stage, story screens in navy + periwinkle; only the Top 3 is trading cards. Single dark theme by design. */
+  :root {
+    color-scheme: dark;
+    --stage: #141b2d; --surface: #1b243c; --peri: #869ed0; --paper: #f6f0e4; --muted: #9aa3c0; --accent: #ff7a59; --ink: #1a1c26;
+    --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --hand: "Beth Ellen", "Cabin Sketch", cursive;   /* handwritten titles, as in the Figma Top 3 frames */
+    --body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "DM Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; min-width: 0; }
+  html, body { height: 100%; }
+  body { font: 16px/1.5 var(--body); color: var(--paper); background: var(--stage); overflow: hidden; }
+  [hidden] { display: none !important; }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  :focus-visible { outline: 3px solid var(--peri); outline-offset: 3px; border-radius: 6px; }
+  h1 { font: 400 clamp(24px, 6.4vw, 30px)/1.45 var(--hand); text-wrap: balance; }
+  h2 { font: 800 22px/1.15 var(--display); }
+  .sub { color: var(--muted); }
+  .small { font-size: 13px; color: var(--muted); }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--peri); }
+  .center { text-align: center; }
+  .go { background: var(--accent); color: #fff; font-weight: 700; padding: 14px 28px; border-radius: 14px; min-height: 48px; }
+  code { font: 12px var(--mono); background: var(--surface); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+
+  /* intro */
+  #intro { height: 100%; overflow-y: auto; display: grid; place-items: center; padding: 24px 20px; }
+  #intro form { width: min(100%, 420px); display: flex; flex-direction: column; gap: 14px; }
+  #intro h1 { margin-bottom: 6px; }
+  label.f { font-size: 15px; display: flex; flex-direction: column; gap: 8px; }
+  input[type=text] { font: inherit; padding: 12px 14px; border-radius: 12px; border: 2px solid #d9d2c3; background: #fff; color: var(--ink); width: 100%; }
+  .drop { border: 2px dashed #c9c1b0; border-radius: 12px; padding: 14px; background: #fff; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .drop b { font-size: 16px; } .drop .small { color: #6b6e7d; }
+  .drop.ok { border-style: solid; border-color: var(--peri); }
+  details { font-size: 14px; }
+  details > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 8px; color: var(--peri); font-weight: 700; }
+  details > summary::after { content: "›"; transition: transform .2s; }
+  details[open] > summary::after { transform: rotate(90deg); }
+  .genres summary { color: inherit; font-weight: 400; }
+  .genres summary::after { content: none; }
+  details .how { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 4px; color: var(--muted); }
+  .copy { font-size: 12px; background: var(--surface); padding: 2px 8px; border-radius: 6px; }
+  #err { color: #ff8f7a; font-weight: 500; }
+  #intro .go { align-self: center; padding-inline: 48px; }
+  .demo { background: var(--surface); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--muted); }
+
+  /* loading: just the word, with three dots that pop up one after another (Figma 'Loading ...') */
+  #loading { height: 100%; display: grid; place-items: center; font: 400 35px var(--hand); color: #fff; }
+  #loading i { font-style: normal; display: inline-block; margin-left: .18em; animation: dot 1.2s ease-in-out infinite; }
+  #loading i:nth-child(2) { animation-delay: .2s; } #loading i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 0%, 60%, 100% { transform: translateY(0); opacity: .25; } 30% { transform: translateY(-.35em); opacity: 1; } }
+
+  /* deck */
+  #deck { height: 100%; display: flex; flex-direction: column; }
+  #slot { flex: 1; overflow-y: auto; display: flex; padding: 28px 22px 8px; }
+  .view { margin: auto; width: min(100%, 420px); display: flex; flex-direction: column; gap: 16px; animation: in .45s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(18px); } }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px 18px; width: min(100%, 480px); margin: 0 auto; font-size: 13px; }
+  .arr { width: 48px; height: 48px; display: grid; place-items: center; }
+  .arr svg { width: 22px; height: 30px; }
+  .arr:disabled { opacity: .25; cursor: default; }
+
+  .cov { position: relative; display: block; overflow: hidden; background: var(--surface); border-radius: 8px; flex: none; }
+  .cov img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .wide { width: 100%; aspect-ratio: 460 / 215; border-radius: 14px; }
+  .chip { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 14px; padding: 14px 16px; }
+  .chip b { font: 800 28px var(--display); color: var(--accent); white-space: nowrap; }
+
+  .huge { font: 800 clamp(96px, 30vw, 128px)/.9 var(--display); color: var(--peri); letter-spacing: -.03em; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tiles div { background: var(--surface); border-radius: 12px; padding: 12px; font-size: 13px; color: var(--muted); line-height: 1.3; }
+  .tiles b { display: block; font: 800 26px var(--display); color: var(--paper); margin-bottom: 2px; }
+  .months { display: flex; gap: 6px; height: 120px; }
+  .months div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+  .months i { width: 100%; background: var(--peri); border-radius: 4px; }
+  .months i.pk { background: var(--accent); }
+
+  .bar { display: block; height: 8px; background: var(--stage); border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--peri); border-radius: 4px; }
+  .genres { display: flex; flex-direction: column; gap: 10px; }
+  .genres details { background: var(--surface); border-radius: 12px; padding: 12px 14px; }
+  .genres summary { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 12px; align-items: center; list-style: none; }
+  .genres summary::-webkit-details-marker { display: none; }
+  .genres .rk { font: 800 22px var(--display); color: var(--peri); }
+  .genres .nm { font-weight: 700; }
+  .genres .pc { font: 800 18px var(--display); }
+  .genres .bar { grid-column: 1 / -1; }
+  .genres ul { list-style: none; padding: 10px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .genres li { display: flex; justify-content: space-between; gap: 10px; }
+  .genres li span:last-child, .t5 .h { font: 13px var(--mono); color: var(--muted); white-space: nowrap; }
+
+  .portrait { width: 220px; height: 220px; border-radius: 50%; border: 2px dashed var(--peri); background: var(--surface); align-self: center; }
+  .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+  .chips span { border: 1.5px solid var(--peri); color: var(--peri); border-radius: 16px; padding: 5px 14px; font-weight: 700; }
+
+  /* top 3: a stack of trading cards, tap to flip, tap again to send it away */
+  .stack { position: relative; width: min(300px, 72vw); aspect-ratio: 63 / 88; align-self: center; margin-top: 18px; cursor: pointer; }
+  .tc { position: absolute; inset: 0; perspective: 1200px; z-index: calc(10 - var(--d, 0)); transition: transform .5s ease, opacity .5s ease;
+        transform: translate(calc(var(--d, 0) * var(--fx, 10px)), calc(var(--d, 0) * -12px)) rotate(calc(var(--d, 0) * var(--fr, 3deg))); }
+  @media (max-width: 420px) { .tc { --fx: 6px; --fr: 2deg; } }
+  .tc.gone { transform: translateX(140%) rotate(18deg); opacity: 0; pointer-events: none; }
+  /* flip = squash to a line, swap the face, open again. ponytail: no real 3D turn; 3D + the rough-edge filter rendered unreliably */
+  .tc .in { position: relative; width: 100%; height: 100%; transition: transform .17s ease-in; }
+  .tc.turn .in { transform: scaleX(0); }
+  .tc:not(.flip) .front, .tc.flip .back { display: none; }
+  .back, .front { position: absolute; inset: 0; background: #fff; border-radius: 14px; padding: 9px; box-shadow: 0 12px 30px #0007; }
+  .bf { height: 100%; border-radius: 9px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .bf b { font: 800 26px var(--display); }
+  .bf svg { width: 84px; fill: var(--peri); }
+  .bf span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .ff { height: 100%; border-radius: 9px; background: var(--peri); color: var(--ink); padding: 10px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .fh { display: flex; justify-content: space-between; align-items: baseline; }
+  .fh b { font: 800 22px var(--display); }
+  .fh span, .tp { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .ff .art { width: 100%; aspect-ratio: 460 / 215; border: 3px solid #fff; border-radius: 6px; background: var(--stage); }
+  .ff h3 { font: 800 clamp(17px, 4.6vw, 21px)/1.1 var(--display); }
+  .ff ul { list-style: none; padding: 0 6px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 700; flex: 1; justify-content: center; }
+  .ff li { display: flex; justify-content: space-between; }
+  .ff li b { font: 800 15px var(--display); }
+  .ff-foot { display: flex; justify-content: space-between; gap: 8px; font: italic 10px var(--mono); }
+  .ff-foot span { font-style: normal; white-space: nowrap; }
+
+  .t5, .nx { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .t5 li, .nx li { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 12px; padding: 10px 12px; }
+  .t5 .rk { font: 800 24px var(--display); color: var(--peri); width: 18px; }
+  .t5 .th { width: 72px; height: 34px; border-radius: 4px; background: var(--stage); }
+  .t5 div, .nx div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .t5 b, .nx b { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .nx .nxc { width: 120px; height: 56px; border-radius: 6px; background: var(--stage); }
+  .nx div span { font-size: 13px; color: var(--muted); }
+  .link { color: var(--muted); text-decoration: underline; font-size: 14px; align-self: center; min-height: 40px; }
+  .v-next .go { align-self: stretch; }
+
+  /* receipt printer */
+  /* printer sits at the bottom; the receipt rises out of its slot, torn edge on top */
+  .printer { background: #2a2f42; border-radius: 4px 4px 14px 14px; height: 34px; position: relative; z-index: 2; margin: 0 4px; box-shadow: 0 10px 24px #0006; }
+  .printer::before { content: ""; position: absolute; left: 8%; right: 8%; top: 6px; height: 6px; background: #05070d; border-radius: 3px; }
+  .feed { overflow: hidden; margin: 0 9% -16px; position: relative; z-index: 1; padding-top: 6px; }
+  .receipt { font: 12.5px/1.45 var(--mono); color: var(--ink); background: #fff; padding: 28px 14px 22px; animation: print 2.6s steps(20) both; --tooth: 10px;
+    -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%; }
+  @keyframes print { from { transform: translateY(100%); } }
+
+  /* odometer numbers: every digit is its own wheel and rolls into place, rightmost digit first */
+  .odo { display: inline-flex; }
+  .dg { position: relative; display: inline-block; height: 1em; line-height: 1; vertical-align: top; clip-path: inset(0 -.6em); }
+  .dg .sz { visibility: hidden; }   /* the final digit, there only to give the wheel its width (so a 1 doesn't sit in a 0-wide gap) */
+  .dg .wh { position: absolute; left: 50%; top: 0; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, calc(var(--n) * -1em)); animation: odo 1.6s cubic-bezier(.15, .85, .25, 1) both; animation-delay: var(--t); }
+  @keyframes odo { from { transform: translate(-50%, 0); } }
+  .seen .wh { animation: none; }   /* numbers roll only the first time a screen is opened */
+  .receipt h3 { text-align: center; font-size: 14px; letter-spacing: .1em; }
+  .receipt .c { text-align: center; color: #6b6e7d; overflow-wrap: anywhere; }
+  .receipt div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .receipt div span:first-child { flex: 1; }
+  .receipt div span:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .receipt .hdr { border-bottom: 1px dashed #999; margin: 10px 0 6px; font-weight: 500; }
+  .receipt hr { border: 0; border-top: 1px dashed #999; margin: 8px 0; }
+  .receipt .b { font-weight: 500; }
+  .receipt .tot { font-size: 15px; font-weight: 500; border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 6px; }
+  .receipt .thanks { margin-top: 14px; letter-spacing: .08em; }
+
+  /* hand-drawn edges: the shape gets a wobbly outline from an SVG filter on a ::before layer, so the text on top stays crisp */
+  .bf, .ff, .tiles div, .chip, .t5 li, .nx li, .go { position: relative; z-index: 0; background: none; }
+  .bf::before, .ff::before, .tiles div::before, .chip::before, .t5 li::before, .nx li::before, .go::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--rb, var(--surface)); filter: url(#rough); }
+  .ff { --rb: var(--peri); } .go { --rb: var(--accent); }
+  .bar i, .months i { filter: url(#rough-s); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+  <filter id="rough-s" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</svg>
+<main id="intro">
+  <form id="form" novalidate>
+    <h1>Want to see how your year on Steam went?</h1>
+    <p class="demo" id="demo-note" hidden>Demo: this copy can't reach Steam, so any link shows a sample profile.</p>
+    <label class="f" for="profile">Your Steam profile link
+      <input type="text" id="profile" name="profile" placeholder="steamcommunity.com/id/yourname" autocomplete="off" spellcheck="false">
+    </label>
+    <details>
+      <summary>Where do I find it?</summary>
+      <div class="how">
+        <p>In Steam, click your name at the top, then <b>Profile</b>. Right-click the page and choose <b>Copy Page URL</b>. In the phone app: your avatar, then <b>Share</b>.</p>
+        <p>Your profile and <b>Game details</b> must be Public: Edit Profile, then Privacy Settings. Changes can take a few minutes.</p>
+      </div>
+    </details>
+    <label class="drop" id="drop" for="vdf"><b>Add your play history file (optional)</b>
+      <span class="small" id="vdf-note">Adds games borrowed through Family Sharing, the month chart and this year's hours.</span>
+      <input type="file" id="vdf" name="vdf" accept=".vdf">
+    </label>
+    <details>
+      <summary>Where is that file?</summary>
+      <div class="how">
+        <p>On the computer where you play, open this folder, then the numbered folder<span id="folder-n"></span>, then <code>config</code>, and pick <code>localconfig.vdf</code>.</p>
+        <p>Windows <code id="p-win">C:\Program Files (x86)\Steam\userdata</code> <button type="button" class="copy" data-copy="p-win">Copy</button></p>
+        <p>Mac <code id="p-mac">~/Library/Application Support/Steam/userdata</code> <button type="button" class="copy" data-copy="p-mac">Copy</button></p>
+        <p>Linux <code id="p-lin">~/.steam/steam/userdata</code> <button type="button" class="copy" data-copy="p-lin">Copy</button></p>
+        <p>The file is read in your browser. Only playtime numbers are sent.</p>
+      </div>
+    </details>
+    <details>
+      <summary>On your phone or a different computer?</summary>
+      <div class="how"><p>Skip the file. Your link alone gives you the all-time version. Come back on your gaming PC and add the file for the full 2026 version.</p></div>
+    </details>
+    <p id="err" role="alert" hidden></p>
+    <button class="go" type="submit">Show my 2026</button>
+    <p class="small">Nothing is stored. We read only what your profile shows publicly. A fan project, not affiliated with Valve or Steam.</p>
+  </form>
+</main>
+
+<div id="loading" hidden>
+  <p role="status" aria-label="Loading">Loading <span aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p>
+</div>
+
+<section id="deck" hidden>
+  <div id="slot"></div>
+  <nav class="nav">
+    <button type="button" class="arr" id="prev" aria-label="Previous"><svg viewBox="0 0 22 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 4 5 15l12 11"/></svg></button>
+    <span id="count"></span>
+    <button type="button" class="arr" id="next" aria-label="Next"><svg viewBox="0 0 22 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l12 11L5 26"/></svg></button>
+  </nav>
+</section>
+
+<script>
+{
+const DEMO = __DEMO__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const show = id => ['intro', 'loading', 'deck'].forEach(x => $(x).hidden = x !== id);
+if (DEMO) $('demo-note').hidden = false;
+
+/* ---- localconfig.vdf, parsed here so the file never leaves the browser ---- */
+function parseVdf(text) {
+  const re = /"((?:[^"\\]|\\.)*)"|([{}])/g; let stack = [], cur = {}, key = null, m;
+  while ((m = re.exec(text))) {
+    if (m[2] === '{') { const n = {}; cur[key] = n; stack.push(cur); cur = n; key = null; }
+    else if (m[2] === '}') { cur = stack.pop() || cur; }
+    else if (key === null) key = m[1];
+    else { cur[key] = m[1]; key = null; }
+  }
+  return cur;
+}
+function appsFrom(vdf) {
+  let node = Object.values(vdf)[0];
+  for (const want of ['software', 'valve', 'steam', 'apps']) {
+    const k = node && typeof node === 'object' && Object.keys(node).find(k => k.toLowerCase() === want);
+    node = k ? node[k] : null;
+  }
+  const out = {};
+  for (const [id, v] of Object.entries(node || {})) {
+    const mins = parseInt(v && v.Playtime) || 0;
+    if (/^\d+$/.test(id) && mins > 0) out[id] = { hours: +(mins / 60).toFixed(1), last_played: parseInt(v.LastPlayed) || 0 };
+  }
+  return out;
+}
+console.assert(JSON.stringify(appsFrom(parseVdf('"R" { "Software" { "Valve" { "Steam" { "apps" { "10" { "Playtime" "90" "LastPlayed" "5" } } } } } }'))) === '{"10":{"hours":1.5,"last_played":5}}', 'vdf parser');
+
+let local = null;
+$('vdf').addEventListener('change', async e => {
+  const f = e.target.files[0]; local = null; $('drop').classList.remove('ok');
+  if (!f) return;
+  if (f.size > 30e6) return $('vdf-note').textContent = 'That file is too big to be localconfig.vdf.';
+  const apps = appsFrom(parseVdf(await f.text()));
+  const n = Object.keys(apps).length;
+  if (!n) return $('vdf-note').textContent = 'No playtime found in that file. Pick localconfig.vdf from the config folder.';
+  local = apps; $('drop').classList.add('ok');
+  $('vdf-note').textContent = `Found playtime for ${n} games.`;
+});
+$('profile').addEventListener('input', e => {
+  const m = e.target.value.match(/7656\d{13}/);
+  $('folder-n').textContent = m ? ` (yours is ${BigInt(m[0]) - 76561197960265728n})` : '';
+});
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy'; }
+}));
+
+/* ---- submit ---- */
+const ERR = {
+  not_found: "We couldn't find that profile. Check the link and try again.",
+  private: 'Your game details are private. In Steam: Edit Profile, Privacy Settings, set My profile and Game details to Public. Wait a few minutes, then try again.',
+  steam_down: "Steam didn't answer. Try again in a minute.",
+  server: "Something went wrong on our side while reading that library. Try again in a minute.",
+  rate: "That's a lot of tries in a short time. Give it ten minutes and try again.",
+};
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const profile = $('profile').value.trim();
+  $('err').hidden = true;
+  if (!profile && !DEMO) { $('err').textContent = 'Paste your Steam profile link first.'; $('err').hidden = false; return $('profile').focus(); }
+  show('loading');
+  const data = DEMO ? Promise.resolve(DEMO) : fetch('/api/wrapped', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile, local }), signal: AbortSignal.timeout(90000) })
+    .then(r => r.json()).catch(() => ({ error: 'steam_down' }));
+  const [D] = await Promise.all([data, new Promise(r => setTimeout(r, 2600))]);
+  if (D.error) { show('intro'); $('err').textContent = ERR[D.error] || 'Something went wrong. Try again.'; $('err').hidden = false; return; }
+  start(D);
+});
+
+/* ---- purchase history page: read here, never sent ---- */
+function parseMoney(t) {
+  const m = t.match(/\d[\d.,\s]*\d|\d/); if (!m) return null;
+  let n = m[0].replace(/\s/g, ''); const dec = /[.,]\d{2}$/.test(n);
+  n = n.replace(/[.,]/g, (c, i) => dec && i === n.length - 3 ? '.' : '');
+  return { v: parseFloat(n), sym: t.replace(m[0], '').replace(/[-+]/g, '').trim() };
+}
+console.assert(parseMoney('₹ 2,497').v === 2497 && parseMoney('₹ 2,497').sym === '₹' && parseMoney('1.234,50€').v === 1234.5 && parseMoney('$0.99').v === 0.99, 'money');
+function parseHistory(html) {   // rows come newest first, as on the page
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const txt = (r, c) => (r.querySelector('.' + c)?.textContent || '').replace(/\s+/g, ' ').trim();
+  const refunded = new Set(), out = [];
+  for (const r of doc.querySelectorAll('tr.wallet_table_row')) {
+    const items = [...r.querySelectorAll('.wht_items > div')].filter(d => !d.className.includes('refunded')).map(d => d.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (r.querySelector('.wth_item_refunded')) { items.forEach(i => refunded.add(i)); continue; }
+    if (txt(r, 'wht_wallet_change').startsWith('+')) continue;            // wallet top-up, counted when it's spent
+    const total = parseMoney(txt(r, 'wht_total')); if (!total || !items.length) continue;
+    const orig = parseMoney(txt(r, 'wht_original_price'));
+    const date = txt(r, 'wht_date');
+    out.push({ date, year: +(date.match(/\d{4}/) || [0])[0], items, total: total.v, sym: total.sym, orig: orig ? orig.v : total.v });
+  }
+  return out.filter(p => !p.items.every(i => refunded.has(i)));
+}
+// Split one purchase total across its games in proportion to weights; the last line takes the rounding remainder so the lines add up.
+function splitTotal(total, w) {
+  const sum = w.reduce((a, b) => a + b, 0), out = w.map(x => Math.round(total * x / sum));
+  out[out.length - 1] += Math.round(total) - out.reduce((a, b) => a + b, 0);
+  return out;
+}
+console.assert(splitTotal(1868, [2499, 1999, 459]).join() === '942,753,173', 'split');
+let hist = null;
+function useHistory(rows, Y) {
+  const sum = (a, f) => a.reduce((t, x) => t + f(x), 0), yr = rows.filter(p => p.year === Y);
+  hist = { yr, first: yr.at(-1) || null, sym: rows[0].sym, all: sum(rows, p => p.total), year: sum(yr, p => p.total),
+           yFull: sum(yr, p => Math.max(p.orig, p.total)), ySaved: sum(yr, p => Math.max(0, p.orig - p.total)) };
+}
+const histPicker = (label, open) => `<details${open ? ' open' : ''}><summary>${label}</summary><div class="how">
+  <p>Open Steam in a browser: your name, Account details, View purchase history. Press Load more until the list ends, save the page (Ctrl or Cmd + S) and add it here.</p>
+  <input type="file" class="hist" accept=".html,.htm"><p>It's read in your browser. Nothing is sent.</p><p class="hist-note"></p></div></details>`;
+
+/* ---- screens ---- */
+const money = (sym, v, d = 0) => `${sym} ${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d })}`;
+const cash = (D, v, d = 0) => { const o = { maximumFractionDigits: d, minimumFractionDigits: d };
+  try { return new Intl.NumberFormat(undefined, { ...o, style: 'currency', currency: D.currency || 'USD' }).format(v); } catch { return `${D.currency} ${v.toLocaleString(undefined, o)}`; } };
+const norm = s => String(s).toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+const img = (src, cls) => `<span class="cov ${cls}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// Odometer: each digit is a wheel of 0-9 twice over, so it spins past at least one full turn before landing. Separators stay put.
+function odo(v) {
+  const s = String(v), digits = s.replace(/\D/g, '').length; let k = 0;
+  return `<span class="odo" aria-label="${esc(s)}"><span aria-hidden="true" style="display:contents">${[...s].map(ch => {
+    if (!/\d/.test(ch)) return `<span>${esc(ch)}</span>`;
+    const t = (digits - 1 - k++) * 0.12;   // rightmost wheel starts first, like a car odometer
+    return `<span class="dg"><span class="sz">${ch}</span><span class="wh" style="--n:${10 + +ch};--t:${t.toFixed(2)}s">${'01234567890123456789'.split('').map(d => `<span>${d}</span>`).join('')}</span></span>`;
+  }).join('')}</span></span>`;
+}
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>';
+
+function firstGame(D) {
+  const Y = D.year, top = `<p class="eyebrow">Your first game of ${Y}</p>`;
+  if (!hist) return `${top}<h1>Which game kicked off your ${Y}?</h1><p class="sub">Steam doesn't record when you first played something, but your purchase history shows what you bought first.</p>${histPicker('Add your purchase history', true)}<p class="small">Or skip ahead with the arrow.</p>`;
+  if (!hist.first) return `${top}<h1>You didn't buy a single game in ${Y}.</h1><p class="sub">Your library carried the whole year.</p>`;
+  const f = hist.first, name = f.items[0], p = (D.played || []).find(x => norm(x[0]) === norm(name)), h = p ? p[1] : 0;
+  return `${top}${img(p && p[2], 'wide')}<h1>${esc(name)}</h1><p>Bought on ${esc(f.date.replace(/,?\s*\d{4}/, ''))}${f.items.length > 1 ? `, with ${f.items.length - 1} more` : ''}</p>
+    <div class="chip"><b>${odo(h)} h</b><span>${h ? 'played since.' : 'played since. Still in the wrapper.'}</span></div><p class="small">From your purchase history.</p>`;
+}
+function played(D) {
+  const yr = D.has_dates && D.busiest, mx = Math.max(...D.months, 1), bi = D.months.indexOf(Math.max(...D.months));
+  const head = D.hours >= 100 ? 'You played a lot!' : D.hours >= 20 ? 'You played a fair bit' : 'A quiet one on Steam';
+  return `<h1>${head}</h1><div class="huge">${odo(D.hours)}</div><h2>hours of Steam ${D.has_dates ? 'in ' + D.year : 'all time'}</h2>
+    <div class="tiles"><div><b>${odo(D.n_games)}</b>${D.n_games === 1 ? 'game' : 'games'} played</div><div><b>${odo(D.days)}</b>days, non-stop</div><div><b>${odo(D.episodes)}</b>anime episodes</div></div>
+    ${yr ? `<div class="months" aria-label="Games played each month">${D.months.map((n, i) => `<div><i class="${i === bi ? 'pk' : ''}" style="height:${Math.max(4, 100 * n / mx)}%"></i>${'JFMAMJJASOND'[i]}</div>`).join('')}</div>
+      <p class="small">${MONTHS[bi]} was your busiest month. Games are counted in the month you last played them.</p>`
+      : `<p class="small">All time. Add your play history file on the first screen to see ${D.year} alone.</p>`}`;
+}
+function taste(D) {
+  const mx = Math.max(...D.genres.map(g => g.pct), 1);
+  return `<h1>Your taste</h1><p class="sub">Share of your ${D.has_dates ? D.year + ' ' : ''}playtime by genre</p><div class="genres">${D.genres.map((g, i) => `<details name="genre"><summary>
+      <span class="rk">${i + 1}</span><span class="nm">${esc(g.name)}</span><span class="pc">${odo(g.pct)}%</span><span class="bar"><i style="width:${100 * g.pct / mx}%"></i></span></summary>
+      <ul>${g.games.map(x => `<li><span>${esc(x.name)}</span><span>${x.hours} h</span></li>`).join('')}</ul></details>`).join('')}</div>
+    <p class="small">Tap a genre to see its games. A game in two genres splits its hours between them.</p>`;
+}
+function personality(D) {
+  const c = D.character, m = c.match, src = m && (m.image || m.game_image);
+  const pic = `<span class="cov portrait">${src ? `<img src="${esc(src)}" alt="${esc(m.name)}" onerror="this.remove()">` : ''}</span>`;
+  if (!m) return `<p class="eyebrow center">Your personality</p>${pic}<h1 class="center">The ${esc(c.habit)}</h1><p class="center">${esc(c.habit_line)}</p>`;
+  return `<p class="eyebrow center">Your personality</p>${pic}<h1 class="center">You're ${/^[aeiou]/i.test(m.name) ? 'an' : 'a'} ${esc(m.name)}</h1><p class="sub center">from ${esc(m.game)}</p>
+    ${m.traits.length ? `<div class="chips">${m.traits.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<p class="center">Play style: ${esc(c.habit)}. ${esc(c.habit_line)}</p>`;
+}
+function top3(D) {
+  const n = D.top3.length;
+  return `<h1 class="center">${n === 1 ? 'Your top game' : 'Your top ' + n}</h1><div class="stack" id="stack" role="button" tabindex="0" aria-label="Reveal the next card">${D.top3.map((g, i) => `<div class="tc" data-r="${i + 1}"><div class="in">
+    <div class="back"><div class="bf"><b>Top #${i + 1}</b>${STAR}<span>Steam Wrapped ${D.year}</span></div></div>
+    <div class="front"><div class="ff"><div class="fh"><b>#${i + 1}</b><span>${g.hours} hours playtime</span></div>${img(g.image, 'art')}
+      <h3>${esc(g.name)}</h3><p class="tp">${g.top_pct ? `Top ${g.top_pct}% of players` : `${g.share}% of your time`}</p>
+      <ul>${(g.tag_share || []).map(([t, p]) => `<li><span>${esc(t)}</span><b>${p}%</b></li>`).join('')}</ul>
+      <p class="ff-foot"><i>Share of this game's top tags.</i><span>${i + 1}/${n} ★</span></p></div></div></div></div>`).join('')}</div>
+    <p class="small center" id="hint" aria-live="polite">Tap to flip</p>`;
+}
+function top5(D) {
+  const mx = D.top5[0] ? D.top5[0].hours : 1;
+  return `<h1>Your top ${D.top5.length}</h1><p class="sub">Most played ${D.has_dates ? 'in ' + D.year : 'of all time'}</p><ol class="t5">${D.top5.map((g, i) => `<li>
+    <span class="rk">${i + 1}</span>${img(g.image, 'th')}<div><b>${esc(g.name)}</b><span class="bar"><i style="width:${100 * g.hours / mx}%"></i></span></div><span class="h">${g.hours} h</span></li>`).join('')}</ol>`;
+}
+function receipt(D) {
+  const Y = D.year, row = (a, b, c = '') => `<div class="${c}"><span>${a}</span><span>${b}</span></div>`;
+  let body, foot;
+  if (hist) {
+    const m = (v, d) => money(hist.sym, v, d);
+    // Steam gives one total per purchase. For games bought together, split it by each game's store price; if a price is unknown, show the group total.
+    const price = Object.fromEntries((D.receipt.items || []).map(g => [norm(g.name), g.price]));
+    let approx = false;
+    // cost per hour counts only the hours of the games on this receipt, not borrowed or older games
+    const hrsOf = Object.fromEntries((D.played || []).map(x => [norm(x[0]), x[1]]));
+    const hrs = hist.yr.flatMap(p => p.items).reduce((t, it) => t + (hrsOf[norm(it)] || 0), 0);
+    const lines = p => {
+      if (p.items.length === 1) return row(esc(p.items[0]), m(p.total));
+      const w = p.items.map(it => price[norm(it)]);
+      if (w.every(Boolean)) { approx = true; return splitTotal(p.total, w).map((v, j) => row(esc(p.items[j]), '~' + m(v))).join(''); }
+      return row(`${p.items.length} games bought together`, m(p.total)) + p.items.map(it => row('&nbsp;&nbsp;' + esc(it), '')).join('');
+    };
+    body = (hist.yr.length ? hist.yr.map(lines).join('') : row(`Nothing bought in ${Y}`, ''))
+      + '<hr>' + row(`Subtotal, paid in ${Y}`, m(hist.year), 'b') + row('At full price', m(hist.yFull)) + row('You saved', '−' + m(hist.ySaved))
+      + '<hr>' + row('Paid all time', m(hist.all)) + (hrs >= 1 ? row('Per hour, these games', m(hist.year / hrs, 2)) : '') + row('Total fun', D.hours + ' h', 'tot');
+    foot = `From your purchase history. Keys from other shops, gifts and borrowed games aren't in it.${approx ? ' ~ means bought together in one purchase: Steam gives one total, split here by each game\'s store price.' : ''}`;
+  } else {
+    const it = D.receipt.items || [], shown = it.slice(0, 12), rest = it.slice(12), bv = D.receipt.best_value;
+    body = (it.length ? shown.map(g => row(esc(g.name), cash(D, g.price))).join('') : row('No paid games played', '')) + (rest.length ? row(`+ ${rest.length} more games`, cash(D, rest.reduce((t, g) => t + g.price, 0))) : '')
+      + '<hr>' + row('Subtotal, worth today', cash(D, D.receipt.value), 'b') + (D.receipt.cost_per_hour != null ? row('Cost per hour', cash(D, D.receipt.cost_per_hour, 2)) : '')
+      + row('Barely played', D.receipt.unplayed + (D.receipt.unplayed === 1 ? ' game' : ' games')) + (bv ? row('Best value', `${esc(bv.name)}<br>${cash(D, bv.per_hour, 2)}/h`) : '') + row('Total fun', D.hours + ' h', 'tot');
+    foot = `Today's full store prices, not what you paid.</p>${histPicker('Want what you actually paid?', false)}<p>`;
+  }
+  return `<div><div class="feed"><div class="receipt"><h3>STEAM WRAPPED ${D.has_dates ? Y : ''}</h3><p class="c">${esc(D.player || '')}</p>
+    <div class="hdr"><span>ITEM</span><span>PRICE</span></div>${body}<p class="c thanks">THANK YOU FOR PLAYING</p></div></div><div class="printer"></div></div><p class="small">${foot}</p>`;
+}
+function next(D) {
+  const none = `<p class="sub">Play a little more, or add games to your wishlist, and we'll have picks for you.</p>`;
+  return `<h1>You should play next</h1>${D.next.length ? `<p class="sub">Picked from your top games and wishlist</p>` : none}<ul class="nx">${D.next.map(g => `<li>${img(g.image, 'nxc')}
+    <div><b>${esc(g.game)}</b><span>Because you like ${esc(String(g.because_tags).replace(/, /g, ' · '))}</span></div></li>`).join('')}</ul>
+    <button type="button" class="go" id="again">See my Wrapped again</button><button type="button" class="link" id="other">Try another profile</button>`;
+}
+const steps = D => [['first', firstGame], ['lot', played], D.genres && D.genres.length && ['taste', taste], ['you', personality],
+  D.top3.length && ['top3', top3], D.top5 && D.top5.length > D.top3.length && ['top5', top5], ['receipt', receipt], ['next', next]].filter(Boolean);
+
+/* ---- deck ---- */
+let S = [], cur = 0, LAST = null, st = null;
+const seen = new Set();
+function layout() {
+  if (!$('hint')) return;
+  document.querySelectorAll('.tc').forEach(el => {
+    const k = st.order.indexOf(+el.dataset.r);
+    el.classList.toggle('gone', k < st.i);
+    el.classList.toggle('flip', k < st.i || (k === st.i && st.flipped));
+    el.style.setProperty('--d', Math.max(0, k - st.i));
+  });
+  const last = st.i === st.order.length - 1;
+  $('hint').textContent = !st.flipped ? 'Tap to flip' : last ? 'Tap to continue' : `Tap for #${st.order[st.i + 1]}`;
+}
+function stepStack() {          // true while the stack still has something to reveal
+  if (!st.flipped) {
+    st.flipped = true;
+    const el = document.querySelector(`.tc[data-r="${st.order[st.i]}"]`);
+    el.classList.add('turn'); setTimeout(() => { layout(); el.classList.remove('turn'); }, 170);
+    return true;
+  }
+  else if (st.i < st.order.length - 1) { st.i++; st.flipped = false; }
+  else return false;
+  layout(); return true;
+}
+function render() {
+  const [kind, fn] = S[cur];
+  const key = kind + (hist ? '+' : '');   // adding purchase history changes the numbers, so they roll once more
+  $('slot').innerHTML = `<div class="view v-${kind}${seen.has(key) ? ' seen' : ''}">${fn(LAST)}</div>`;
+  seen.add(key);
+  $('slot').scrollTop = 0;
+  $('count').textContent = `${cur + 1} / ${S.length}`;
+  $('prev').disabled = cur === 0; $('next').disabled = cur === S.length - 1;
+  if (kind === 'top3') {
+    st = { order: LAST.top3.map((_, i) => i + 1).reverse(), i: 0, flipped: false }; layout();
+    $('stack').onclick = () => go(1);
+    $('stack').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(1); } };
+  }
+  document.querySelectorAll('.hist').forEach(inp => inp.onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const rows = f.size < 30e6 ? parseHistory(await f.text()) : [];
+    if (!rows.length) return ev.target.parentElement.querySelector('.hist-note').textContent = 'No purchases found. Save the Purchase History page itself and try again.';
+    useHistory(rows, LAST.year); render();
+  });
+  if ($('again')) $('again').onclick = () => { cur = 0; render(); };
+  if ($('other')) $('other').onclick = () => show('intro');
+}
+function go(d) {
+  if (d > 0 && S[cur][0] === 'top3' && stepStack()) return;
+  const n = cur + d; if (n >= 0 && n < S.length) { cur = n; render(); }
+}
+function start(D) { LAST = D; hist = null; seen.clear(); S = steps(D); cur = 0; show('deck'); render(); }
+$('prev').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+addEventListener('keydown', e => {
+  if ($('deck').hidden || e.target.closest('input, summary')) return;
+  if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1);
+});
+}
+</script>
+</body>
+</html>

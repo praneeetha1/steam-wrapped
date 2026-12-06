@@ -1,0 +1,60 @@
+{
+ "_traits": ["cozy", "brave", "social", "loner", "curious", "stubborn", "playful", "dark", "caring", "clever", "chaotic", "patient"],
+ "413150": {"game": "Stardew Valley", "characters": {
+   "Sebastian": ["loner", "dark", "clever", "patient"],
+   "Abigail": ["curious", "playful", "brave", "chaotic"],
+   "Penny": ["caring", "cozy", "patient", "social"],
+   "Shane": ["dark", "caring", "stubborn", "loner"],
+   "Leah": ["cozy", "curious", "patient", "caring"],
+   "Sam": ["playful", "social", "chaotic", "caring"]}},
+ "2050650": {"game": "Resident Evil 4", "characters": {
+   "Leon": ["brave", "clever", "stubborn", "playful"],
+   "Ashley": ["caring", "brave", "curious", "social"],
+   "Ada": ["clever", "loner", "dark", "patient"],
+   "Luis": ["playful", "clever", "chaotic", "brave"]}},
+ "208650": {"game": "Batman: Arkham Knight", "characters": {
+   "Batman": ["dark", "loner", "stubborn", "clever"],
+   "Catwoman": ["clever", "playful", "loner", "curious"],
+   "Nightwing": ["playful", "brave", "social", "caring"],
+   "Oracle": ["clever", "patient", "caring", "social"]}},
+ "1222140": {"game": "Detroit: Become Human", "characters": {
+   "Connor": ["clever", "stubborn", "curious", "patient"],
+   "Kara": ["caring", "brave", "patient", "cozy"],
+   "Markus": ["brave", "social", "caring", "stubborn"],
+   "Hank": ["dark", "caring", "chaotic", "stubborn"]}},
+ "2001120": {"game": "Split Fiction", "characters": {
+   "Mio": ["dark", "loner", "clever", "stubborn"],
+   "Zoe": ["playful", "curious", "social", "caring"]}},
+ "1426210": {"game": "It Takes Two", "characters": {
+   "Cody": ["playful", "chaotic", "caring", "curious"],
+   "May": ["clever", "stubborn", "brave", "patient"]}},
+ "1030300": {"game": "Hollow Knight: Silksong", "characters": {
+   "Hornet": ["brave", "stubborn", "loner", "clever"],
+   "Shakra": ["curious", "brave", "playful", "social"]}},
+ "1091500": {"game": "Cyberpunk 2077", "characters": {
+   "Johnny Silverhand": ["chaotic", "stubborn", "dark", "brave"],
+   "Judy": ["caring", "clever", "patient", "loner"],
+   "Panam": ["brave", "social", "stubborn", "caring"],
+   "V": ["curious", "brave", "chaotic", "clever"]}},
+ "1174180": {"game": "Red Dead Redemption 2", "characters": {
+   "Arthur Morgan": ["loner", "caring", "stubborn", "curious"],
+   "Sadie Adler": ["brave", "chaotic", "stubborn", "loner"],
+   "Charles": ["patient", "caring", "brave", "loner"],
+   "Dutch": ["clever", "chaotic", "social", "dark"]}},
+ "250900": {"game": "The Binding of Isaac: Rebirth", "characters": {
+   "Isaac": ["dark", "loner", "curious", "stubborn"],
+   "Cain": ["clever", "playful", "chaotic", "brave"]}},
+ "613100": {"game": "House Flipper", "characters": {
+   "The Flipper": ["patient", "cozy", "clever", "caring"]}},
+ "728880": {"game": "Overcooked! 2", "characters": {
+   "The Onion King": ["chaotic", "social", "playful", "caring"]}},
+ "620": {"game": "Portal 2", "characters": {
+   "Chell": ["stubborn", "loner", "clever", "brave"],
+   "Wheatley": ["chaotic", "playful", "social", "curious"],
+   "GLaDOS": ["clever", "dark", "patient", "playful"]}},
+ "291550": {"game": "Brawlhalla", "characters": {
+   "Bödvar": ["brave", "chaotic", "social", "playful"]}},
+ "322330": {"game": "Don't Starve Together", "characters": {
+   "Wilson": ["curious", "clever", "loner", "stubborn"],
+   "Wendy": ["dark", "patient", "loner", "caring"]}}
+}
