@@ -1,16 +1,30 @@
 # Steam Wrapped
 
-A year in review for your Steam library, in the style of a music app's yearly recap.
+A year in review for your Steam library!!
 
 Try it: https://steam-wrapped-zq2l.onrender.com/
 
 The site runs on a free server that sleeps when nobody is using it, so the first visit can take up to a minute to load.
 
+## What data it uses / privacy
+
+This doesn't keep any of the data you put in. It just runs a few simple Python scripts on your public Steam library, shows you the result and forgets it.
+
+- Your profile and game details must be set to Public for the site to read them.
+- Nothing is stored.
+
+Two optional extras make it more accurate:
+
+- **The config file from your Steam folder** tells it more about your gaming behaviour: it adds family-shared games and the date you last played each game. The file is read in your browser, and only the hours and dates from it are used.
+- **The saved HTML of your purchase history page** gives you your spending overview. This one never leaves your browser.
+
+If you're unsure how to find or upload these, don't worry, the website itself gives clear step-by-step instructions.
+
 ## Why I made this
 
-Steam already has its own yearly recap, Steam Replay. I know it exists. I wanted to work on something fun and build my own version from scratch, with my own drawings and my own take on the numbers.
+I know Steam Replay exists, but I wanted to work on something fun and build my own version from scratch, with my own drawings/animations and my own take on the numbers.
 
-This is a fan project. It is not affiliated with Valve or Steam.
+This is a fan project, not affiliated with Valve or Steam.
 
 ## What you get
 
@@ -25,15 +39,7 @@ Paste your Steam profile link and the site walks you through eight screens:
 7. A receipt for your year, with cost per hour
 8. What to play next, based on your wishlist and your top games
 
-Two optional extras make it more accurate. Both are read in your browser and are never uploaded as files:
-
-- **`localconfig.vdf`** from your Steam folder adds family-shared games and the date you last played each game.
-- **Your saved Purchase History page** turns the receipt into what you actually paid, per purchase, with how much you saved.
-
-## Privacy
-
-- Your profile and game details must be set to Public for the site to read them.
-- Nothing is stored. The server reads your public library, builds the result and forgets it.
+If you want to run it locally or understand how it's built, read on.
 
 ## How it works
 
