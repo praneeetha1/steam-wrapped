@@ -73,6 +73,16 @@ def fetch_replay(sid, year):
             "new": sum(bool(g.get("new_this_year")) for g in p.get("game_summary", []))}
 
 
+def fetch_replays(sid, year, first=2022):
+    """This year's Replay (exact, or None before Steam publishes it) and the hours per game from every earlier Replay,
+    which turn lifetime hours into an estimate for this year: lifetime - hours already counted in past years."""
+    past = {}
+    for y in range(first, year):   # Replay starts in 2022
+        for a, h in ((fetch_replay(sid, y) or {}).get("games") or {}).items():
+            past[a] = past.get(a, 0) + h
+    return fetch_replay(sid, year), past
+
+
 if __name__ == "__main__":
     u = fetch_user(sys.argv[1])
     os.makedirs("data/users", exist_ok=True)

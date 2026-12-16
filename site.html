@@ -381,7 +381,9 @@ function firstGame(D) {
 function played(D) {
   const yr = D.has_dates && D.busiest, mx = Math.max(...D.months, 1), bi = D.months.indexOf(Math.max(...D.months));
   const head = D.hours >= 100 ? 'You played a lot!' : D.hours >= 20 ? 'You played a fair bit' : 'A quiet one on Steam';
-  return `<h1>${head}</h1><div class="huge">${odo(D.hours)}</div><h2>hours of Steam ${D.has_dates ? 'in ' + D.year : 'all time'}</h2>
+  const est = D.has_dates && D.hours_mode !== 'exact';   // not Steam's own number yet: say so
+  return `<h1>${head}</h1><div class="huge">${est ? '~' : ''}${odo(D.hours)}</div><h2>hours of Steam ${D.has_dates ? 'in ' + D.year : 'all time'}</h2>
+    ${est ? `<p class="small">${D.hours_mode === 'past' ? `An estimate: Steam publishes your exact ${D.year} hours in December.` : `An estimate: counts all the hours of every game you played in ${D.year}, so it can be high.`}</p>` : ''}
     <div class="tiles"><div><b>${odo(D.n_games)}</b>${D.n_games === 1 ? 'game' : 'games'} played</div><div><b>${odo(D.days)}</b>days, non-stop</div><div><b>${odo(D.episodes)}</b>anime episodes</div></div>
     ${yr ? `<div class="months" aria-label="${D.exact_year ? 'Hours played' : 'Games played'} each month">${D.months.map((n, i) => `<div><i class="${i === bi ? 'pk' : ''}" style="height:${Math.max(4, 100 * n / mx)}%"></i>${'JFMAMJJASOND'[i]}</div>`).join('')}</div>
       <p class="small">${MONTHS[bi]} was your busiest month. ${D.exact_year ? `Hours played each month, from Steam's own records.` : 'Games are counted in the month you last played them.'}</p>`
@@ -437,13 +439,13 @@ function receipt(D) {
     };
     body = (hist.yr.length ? hist.yr.map(lines).join('') : row(`Nothing bought in ${Y}`, ''))
       + '<hr>' + row(`Subtotal, paid in ${Y}`, m(hist.year), 'b') + row('At full price', m(hist.yFull)) + row('You saved', '−' + m(hist.ySaved))
-      + '<hr>' + row('Paid all time', m(hist.all)) + (hrs >= 1 ? row('Per hour, these games', m(hist.year / hrs, 2)) : '') + row('Total fun', D.hours + ' h', 'tot');
+      + '<hr>' + row('Paid all time', m(hist.all)) + (hrs >= 1 ? row('Per hour, these games', m(hist.year / hrs, 2)) : '') + row('Total fun', (D.hours_mode === 'exact' ? '' : '~') + D.hours + ' h', 'tot');
     foot = `From your purchase history. Keys from other shops, gifts and borrowed games aren't in it.${approx ? ' ~ means bought together in one purchase: Steam gives one total, split here by each game\'s store price.' : ''}`;
   } else {
     const it = D.receipt.items || [], shown = it.slice(0, 12), rest = it.slice(12), bv = D.receipt.best_value;
     body = (it.length ? shown.map(g => row(esc(g.name), cash(D, g.price))).join('') : row('No paid games played', '')) + (rest.length ? row(`+ ${rest.length} more games`, cash(D, rest.reduce((t, g) => t + g.price, 0))) : '')
       + '<hr>' + row('Subtotal, worth today', cash(D, D.receipt.value), 'b') + (D.receipt.cost_per_hour != null ? row('Cost per hour', cash(D, D.receipt.cost_per_hour, 2)) : '')
-      + row('Barely played', D.receipt.unplayed + (D.receipt.unplayed === 1 ? ' game' : ' games')) + (bv ? row('Best value', `${esc(bv.name)}<br>${cash(D, bv.per_hour, 2)}/h`) : '') + row('Total fun', D.hours + ' h', 'tot');
+      + row('Barely played', D.receipt.unplayed + (D.receipt.unplayed === 1 ? ' game' : ' games')) + (bv ? row('Best value', `${esc(bv.name)}<br>${cash(D, bv.per_hour, 2)}/h`) : '') + row('Total fun', (D.hours_mode === 'exact' ? '' : '~') + D.hours + ' h', 'tot');
     foot = `Today's full store prices, not what you paid.</p>${histPicker('Want what you actually paid?', false)}<p>`;
   }
   return `<div><div class="feed"><div class="receipt"><h3>STEAM WRAPPED ${D.has_dates ? Y : ''}</h3><p class="c">${esc(D.player || '')}</p>

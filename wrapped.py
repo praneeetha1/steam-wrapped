@@ -129,6 +129,11 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
     else:
         has_dates = any(g["year"] for g in allg)
         games = [g for g in allg if g["year"] == year] if has_dates else allg
+        P = user.get("replay_past")
+        if has_dates and P:   # before Steam publishes the year: lifetime minus what earlier Replays already counted
+            games = sorted((g | {"life": g["hours"], "hours": round(max(0.0, g["hours"] - P.get(g["appid"], 0)), 1)} for g in games),
+                           key=lambda g: -g["hours"])
+            games = [g for g in games if g["hours"] >= 0.1]
         if has_dates and not any(g["hours"] > 0 for g in games):   # nothing played this year: show the all-time version instead of an empty one
             has_dates, games = False, allg
     ranked = [g for g in games if g["hours"] > 0]              # top lists never show a game with no playtime
@@ -195,6 +200,9 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
     t = [x["tag"] for x in taste] + ["Gamer"] * 3
     return {
         "year": year, "exact_year": exact, "has_dates": has_dates,
+        # exact: Steam's own numbers; past: lifetime minus earlier Replays (top games near exact, total a little high);
+        # estimate: lifetime hours of every game played this year (total can be far too high)
+        "hours_mode": "exact" if exact else "past" if has_dates and user.get("replay_past") else "estimate",
         "sessions": R and R["sessions"], "streak": R and R["streak"], "new_games": R and R["new"],
         "hours": round(total), "days": round(total / 24, 1), "episodes": round(total / 0.4), "lifetime_hours": round(lifetime),
         "n_games": len(games), "n_serious": sum(g["hours"] >= 10 for g in games), "n_shared": sum(bool(g.get("shared")) and g["price"] > 0 for g in games),   # free games, demos and playtests aren't "borrowed"

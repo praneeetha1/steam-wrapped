@@ -98,7 +98,7 @@ class H(BaseHTTPRequestHandler):
         year = now.year if now.month >= 3 else now.year - 1   # in January and February people still want last year's wrap
         # Off until we know the Year in Review data respects each player's Replay sharing setting (private / friends / public):
         # the site must never show a Replay its owner hasn't shared. Turn back on once the privacy_state values are mapped.
-        # user["replay"] = fetch_replay(user["steamid"], year)
+        # user["replay"], user["replay_past"] = fetch_replays(user["steamid"], year)   # from fetch_user
         try:
             W = build(user, C, X, VOCAB, year, *((prices, currency) if currency else ()))
         except Exception as e:   # never leave the page hanging on a library we didn't foresee
