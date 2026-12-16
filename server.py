@@ -9,7 +9,7 @@ Nothing is stored. Hosted: set PORT (binds 0.0.0.0) and STEAM_API_KEY in the env
 import json, os, re, sys, time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from fetch_user import FetchError, fetch_replay, fetch_user
+from fetch_user import FetchError, fetch_user
 from prices import get_prices
 from recommend import load_catalog
 from wrapped import build
@@ -96,7 +96,9 @@ class H(BaseHTTPRequestHandler):
         prices, currency = get_prices(ids, cc)
         now = datetime.now()
         year = now.year if now.month >= 3 else now.year - 1   # in January and February people still want last year's wrap
-        user["replay"] = fetch_replay(user["steamid"], year)   # exact hours when Steam has published the year; else the estimate
+        # Off until we know the Year in Review data respects each player's Replay sharing setting (private / friends / public):
+        # the site must never show a Replay its owner hasn't shared. Turn back on once the privacy_state values are mapped.
+        # user["replay"] = fetch_replay(user["steamid"], year)
         try:
             W = build(user, C, X, VOCAB, year, *((prices, currency) if currency else ()))
         except Exception as e:   # never leave the page hanging on a library we didn't foresee
