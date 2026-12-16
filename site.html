@@ -326,8 +326,11 @@ function parseHistory(html) {   // rows come newest first, as on the page
     const total = parseMoney(txt(r, 'wht_total')); if (!total || !items.length) continue;
     const orig = parseMoney(txt(r, 'wht_original_price'));
     const date = txt(r, 'wht_date'), v = refund ? -total.v : total.v;
-    out.push({ date, year: +(date.match(/\d{4}/) || [0])[0], items, total: v, sym: total.sym, orig: orig && !refund ? orig.v : v, refund });
+    out.push({ date, year: +(date.match(/\d{4}/) || [0])[0], items, total: v, sym: total.sym, orig: orig && !refund ? orig.v : v, refund,
+               gift: txt(r, 'wht_type').includes('Gift') });
   }
+  const gone = new Set(out.filter(p => p.refund).flatMap(p => p.items));
+  out.forEach(p => p.returned = !p.refund && p.items.every(i => gone.has(i)));   // all its games refunded later: not a "first game", no savings
   return out;
 }
 // Split one purchase total across its games in proportion to weights; the last line takes the rounding remainder so the lines add up.
@@ -340,9 +343,10 @@ console.assert(splitTotal(1868, [2499, 1999, 459]).join() === '942,753,173', 'sp
 let hist = null;
 function useHistory(rows, Y) {
   const sum = (a, f) => a.reduce((t, x) => t + f(x), 0), yr = rows.filter(p => p.year === Y);
-  const bought = yr.filter(p => !p.refund);
-  hist = { yr, first: bought.at(-1) || null, sym: rows[0].sym, all: sum(rows, p => p.total), year: sum(yr, p => p.total),
-           yFull: sum(yr, p => Math.max(p.orig, p.total)), ySaved: sum(yr, p => Math.max(0, p.orig - p.total)) };
+  const kept = yr.filter(p => !p.refund && !p.returned), mine = kept.filter(p => !p.gift);   // gifts were paid for, but are someone else's game
+  hist = { yr, mine, first: mine.at(-1) || null, sym: rows[0].sym, all: sum(rows, p => p.total), year: sum(yr, p => p.total),
+           yFull: sum(kept, p => Math.max(p.orig, p.total)) + sum(yr.filter(p => p.refund || p.returned), p => p.total),
+           ySaved: sum(kept, p => Math.max(0, p.orig - p.total)) };
 }
 const histPicker = (label, open) => `<details${open ? ' open' : ''}><summary>${label}</summary><div class="how">
   <p>Open Steam in a browser: your name, Account details, View purchase history. Press Load more until the list ends, save the page (Ctrl or Cmd + S) and add it here.</p>
@@ -422,9 +426,10 @@ function receipt(D) {
     let approx = false;
     // cost per hour counts only the hours of the games on this receipt, not borrowed or older games
     const hrsOf = Object.fromEntries((D.played || []).map(x => [norm(x[0]), x[1]]));
-    const hrs = hist.yr.flatMap(p => p.items).reduce((t, it) => t + (hrsOf[norm(it)] || 0), 0);
+    const hrs = hist.mine.flatMap(p => p.items).reduce((t, it) => t + (hrsOf[norm(it)] || 0), 0);
     const lines = p => {
       if (p.refund) return row('Refund: ' + esc(p.items.join(', ')), '−' + m(-p.total));
+      if (p.gift) return row('Gift: ' + esc(p.items.join(', ')), m(p.total));
       if (p.items.length === 1) return row(esc(p.items[0]), m(p.total));
       const w = p.items.map(it => price[norm(it)]);
       if (w.every(Boolean)) { approx = true; return splitTotal(p.total, w).map((v, j) => row(esc(p.items[j]), '~' + m(v))).join(''); }

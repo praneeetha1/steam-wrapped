@@ -71,7 +71,8 @@ def match_character(games, tag_w, habit, total):
 
 
 def genre_share(games, k=5):
-    """Steam genres ranked by share of hours. A game's hours are split evenly across its genres, so shares add to 100."""
+    """Steam genres ranked by share of hours. A game's hours are split evenly across its genres.
+    Games the catalog doesn't know count towards the total but are never ranked as a genre called "Other"."""
     share, members = Counter(), {}
     tot = sum(g["hours"] for g in games) or 1
     for g in games:
@@ -81,7 +82,7 @@ def genre_share(games, k=5):
             members.setdefault(x, []).append(g)
     return [{"name": x, "pct": round(100 * h / tot),
              "games": [{"name": g["name"], "hours": g["hours"]} for g in sorted(members[x], key=lambda g: -g["hours"])[:5]]}
-            for x, h in share.most_common(k)]
+            for x, h in [kv for kv in share.most_common() if kv[0] != "Other"][:k]]
 
 
 def ts_year(t):
@@ -180,7 +181,7 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
     return {
         "year": year, "exact_year": False, "has_dates": has_dates,
         "hours": round(total), "days": round(total / 24, 1), "episodes": round(total / 0.4), "lifetime_hours": round(lifetime),
-        "n_games": len(games), "n_serious": sum(g["hours"] >= 10 for g in games), "n_shared": sum(bool(g.get("shared")) for g in games),
+        "n_games": len(games), "n_serious": sum(g["hours"] >= 10 for g in games), "n_shared": sum(bool(g.get("shared")) and g["price"] > 0 for g in games),   # free games, demos and playtests aren't "borrowed"
         "top3": [{k: g[k] for k in ("name", "hours", "top_pct", "tags", "tag_share", "image")} | {"share": round(100 * g["hours"] / total)} for g in ranked[:3]],
         "top5": [{k: g[k] for k in ("name", "hours", "image")} for g in ranked[:5]],
         "genres": genre_share(ranked),
@@ -204,8 +205,8 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
 if __name__ == "__main__":
     assert top_pct(10, 10, 20) == 50 and top_pct(1000, 10, 20) == 1 and top_pct(0, 10, 20) is None
     assert ts_year(1767225600) == 2026 and ts_year(0) is None
-    gs = genre_share([{"name": "x", "hours": 3, "genres": ["A", "B"]}, {"name": "y", "hours": 1, "genres": ["A"]}, {"name": "z", "hours": 0, "genres": []}])
-    assert [(x["name"], x["pct"]) for x in gs][:2] == [("A", 62), ("B", 38)] and gs[0]["games"][0]["name"] == "x", gs
+    gs = genre_share([{"name": "x", "hours": 3, "genres": ["A", "B"]}, {"name": "y", "hours": 1, "genres": ["A"]}, {"name": "z", "hours": 4, "genres": []}])
+    assert [(x["name"], x["pct"]) for x in gs] == [("A", 31), ("B", 19)] and gs[0]["games"][0]["name"] == "x", gs   # z is unknown: in the total, not ranked
     c, X, vocab = load_catalog()
     user = json.load(open(sys.argv[1]))
     year = int(sys.argv[2]) if len(sys.argv) > 2 else datetime.now().year

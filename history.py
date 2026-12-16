@@ -42,16 +42,20 @@ def parse_history(page):
         year = re.search(r"\d{4}", date)
         amt = -total[0] if refund else total[0]
         out.append({"date": date, "year": int(year.group(0)) if year else 0, "items": items, "total": amt, "sym": total[1],
-                    "orig": orig[0] if orig and not refund else amt, "refund": refund})
+                    "orig": orig[0] if orig and not refund else amt, "refund": refund, "gift": "Gift" in cell(row, "wht_type")})
+    gone = {i for p in out if p["refund"] for i in p["items"]}
+    for p in out:   # a purchase whose games were all refunded later: not a "first game", no savings
+        p["returned"] = not p["refund"] and all(i in gone for i in p["items"])
     return out
 
 
 def use_history(rows, year):
     yr = [p for p in rows if p["year"] == year]
-    bought = [p for p in yr if not p["refund"]]
-    return {"yr": yr, "first": bought[-1] if bought else None, "sym": rows[0]["sym"] if rows else "", "all": sum(p["total"] for p in rows),
-            "year": sum(p["total"] for p in yr), "yFull": sum(max(p["orig"], p["total"]) for p in yr),
-            "ySaved": sum(max(0, p["orig"] - p["total"]) for p in yr)}
+    kept = [p for p in yr if not p["refund"] and not p["returned"]]   # still owned (or given away as a gift)
+    mine = [p for p in kept if not p["gift"]]
+    return {"yr": yr, "first": mine[-1] if mine else None, "sym": rows[0]["sym"] if rows else "", "all": sum(p["total"] for p in rows),
+            "year": sum(p["total"] for p in yr), "yFull": sum(max(p["orig"], p["total"]) for p in kept) + sum(p["total"] for p in yr if p["refund"] or p["returned"]),
+            "ySaved": sum(max(0, p["orig"] - p["total"]) for p in kept)}
 
 
 if __name__ == "__main__":
@@ -60,8 +64,9 @@ if __name__ == "__main__":
 <tr class="wallet_table_row "><td class="wht_date">2 Jun, 2026</td><td class="wht_items "><div>B</div><div class="wth_item_refunded">Refund</div></td><td class="wht_total ">₹ 100</td><td class="wht_wallet_change">+₹ 100</td></tr>
 <tr class="wallet_table_row "><td class="wht_date">3 Jun, 2026</td><td class="wht_items "></td><td class="wht_total ">₹ 500</td><td class="wht_wallet_change">+₹ 500</td></tr>''')
     assert [p["total"] for p in _r] == [300.0, -100.0] and _r[1]["items"] == ["B"] and _r[1]["refund"], _r   # partial refund counts, top-up skipped
+    _h = use_history(_r, 2026); assert _h["year"] == 200 and _h["first"]["items"] == ["A", "B"], _h
     rows = parse_history(open(sys.argv[1], encoding="utf-8", errors="replace").read())
     h = use_history(rows, int(sys.argv[2]) if len(sys.argv) > 2 else 2026)
     print(json.dumps({k: h[k] for k in ("sym", "year", "yFull", "ySaved", "all")}), f"purchases: {len(rows)} all time, {len(h['yr'])} this year")
     for p in h["yr"][::-1]:
-        print(f"  {p['date']:14} {p['sym']} {p['total']:>8,.0f}  {'REFUND ' if p['refund'] else ''}{', '.join(p['items'])}")
+        print(f"  {p['date']:14} {p['sym']} {p['total']:>8,.0f}  {'REFUND ' if p['refund'] else 'GIFT ' if p['gift'] else 'returned ' if p['returned'] else ''}{', '.join(p['items'])}")
