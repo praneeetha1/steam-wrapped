@@ -24,38 +24,44 @@ def money(t):
 
 
 def parse_history(page):
-    refunded, out = set(), []
+    out = []
     for row in re.findall(r'<tr[^>]*class="wallet_table_row[^"]*"[^>]*>(.*?)</tr>', page, re.S):
         items_html = re.search(r'<td[^>]*class="wht_items[^"]*"[^>]*>(.*?)</td>', row, re.S)
         divs = re.findall(r'<div([^>]*)>(.*?)</div>', items_html.group(1), re.S) if items_html else []
-        items = [text(d) for a, d in divs if "refunded" not in a and text(d)]
-        if "wth_item_refunded" in row:
-            refunded.update(items)
-            continue
-        if cell(row, "wht_wallet_change").startswith("+"):
-            continue   # wallet top-up: counted when it is spent
+        items = [text(d) for a, d in divs if text(d)]
+        refund = "wth_item_refunded" in row   # a refund is a negative line: exact even when only part of a bundle came back
+        if refund:
+            items = [i for i in (re.sub(r"\s*Refund$", "", i) for i in items) if i] or ["Refund"]
+        elif cell(row, "wht_wallet_change").startswith("+"):
+            continue   # wallet top-up: counted when it is spent (a refund to the wallet also shows as +, but is kept)
         total = money(cell(row, "wht_total"))
         if not total or not items:
             continue
         orig = money(cell(row, "wht_original_price"))
         date = cell(row, "wht_date")
         year = re.search(r"\d{4}", date)
-        out.append({"date": date, "year": int(year.group(0)) if year else 0, "items": items, "total": total[0], "sym": total[1],
-                    "orig": orig[0] if orig else total[0]})
-    return [p for p in out if not all(i in refunded for i in p["items"])]
+        amt = -total[0] if refund else total[0]
+        out.append({"date": date, "year": int(year.group(0)) if year else 0, "items": items, "total": amt, "sym": total[1],
+                    "orig": orig[0] if orig and not refund else amt, "refund": refund})
+    return out
 
 
 def use_history(rows, year):
     yr = [p for p in rows if p["year"] == year]
-    return {"yr": yr, "first": yr[-1] if yr else None, "sym": rows[0]["sym"] if rows else "", "all": sum(p["total"] for p in rows),
+    bought = [p for p in yr if not p["refund"]]
+    return {"yr": yr, "first": bought[-1] if bought else None, "sym": rows[0]["sym"] if rows else "", "all": sum(p["total"] for p in rows),
             "year": sum(p["total"] for p in yr), "yFull": sum(max(p["orig"], p["total"]) for p in yr),
             "ySaved": sum(max(0, p["orig"] - p["total"]) for p in yr)}
 
 
 if __name__ == "__main__":
     assert money("₹ 2,497") == (2497.0, "₹") and money("1.234,50€")[0] == 1234.5 and money("$0.99")[0] == 0.99
+    _r = parse_history('''<tr class="wallet_table_row "><td class="wht_date">1 Jun, 2026</td><td class="wht_items "><div>A</div><div>B</div></td><td class="wht_total ">₹ 300</td><td class="wht_wallet_change"></td></tr>
+<tr class="wallet_table_row "><td class="wht_date">2 Jun, 2026</td><td class="wht_items "><div>B</div><div class="wth_item_refunded">Refund</div></td><td class="wht_total ">₹ 100</td><td class="wht_wallet_change">+₹ 100</td></tr>
+<tr class="wallet_table_row "><td class="wht_date">3 Jun, 2026</td><td class="wht_items "></td><td class="wht_total ">₹ 500</td><td class="wht_wallet_change">+₹ 500</td></tr>''')
+    assert [p["total"] for p in _r] == [300.0, -100.0] and _r[1]["items"] == ["B"] and _r[1]["refund"], _r   # partial refund counts, top-up skipped
     rows = parse_history(open(sys.argv[1], encoding="utf-8", errors="replace").read())
     h = use_history(rows, int(sys.argv[2]) if len(sys.argv) > 2 else 2026)
     print(json.dumps({k: h[k] for k in ("sym", "year", "yFull", "ySaved", "all")}), f"purchases: {len(rows)} all time, {len(h['yr'])} this year")
     for p in h["yr"][::-1]:
-        print(f"  {p['date']:14} {p['sym']} {p['total']:>8,.0f}  {', '.join(p['items'])}")
+        print(f"  {p['date']:14} {p['sym']} {p['total']:>8,.0f}  {'REFUND ' if p['refund'] else ''}{', '.join(p['items'])}")

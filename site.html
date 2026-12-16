@@ -317,17 +317,18 @@ console.assert(parseMoney('₹ 2,497').v === 2497 && parseMoney('₹ 2,497').sym
 function parseHistory(html) {   // rows come newest first, as on the page
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const txt = (r, c) => (r.querySelector('.' + c)?.textContent || '').replace(/\s+/g, ' ').trim();
-  const refunded = new Set(), out = [];
+  const out = [];
   for (const r of doc.querySelectorAll('tr.wallet_table_row')) {
-    const items = [...r.querySelectorAll('.wht_items > div')].filter(d => !d.className.includes('refunded')).map(d => d.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (r.querySelector('.wth_item_refunded')) { items.forEach(i => refunded.add(i)); continue; }
-    if (txt(r, 'wht_wallet_change').startsWith('+')) continue;            // wallet top-up, counted when it's spent
+    const refund = !!r.querySelector('.wth_item_refunded');   // a refund is a negative line: exact even when only part of a bundle came back
+    let items = [...r.querySelectorAll('.wht_items > div')].filter(d => !d.className.includes('refunded')).map(d => d.textContent.replace(/\s+/g, ' ').trim().replace(/\s*Refund$/, '')).filter(Boolean);
+    if (refund && !items.length) items = ['Refund'];
+    if (!refund && txt(r, 'wht_wallet_change').startsWith('+')) continue;   // wallet top-up, counted when it's spent
     const total = parseMoney(txt(r, 'wht_total')); if (!total || !items.length) continue;
     const orig = parseMoney(txt(r, 'wht_original_price'));
-    const date = txt(r, 'wht_date');
-    out.push({ date, year: +(date.match(/\d{4}/) || [0])[0], items, total: total.v, sym: total.sym, orig: orig ? orig.v : total.v });
+    const date = txt(r, 'wht_date'), v = refund ? -total.v : total.v;
+    out.push({ date, year: +(date.match(/\d{4}/) || [0])[0], items, total: v, sym: total.sym, orig: orig && !refund ? orig.v : v, refund });
   }
-  return out.filter(p => !p.items.every(i => refunded.has(i)));
+  return out;
 }
 // Split one purchase total across its games in proportion to weights; the last line takes the rounding remainder so the lines add up.
 function splitTotal(total, w) {
@@ -339,7 +340,8 @@ console.assert(splitTotal(1868, [2499, 1999, 459]).join() === '942,753,173', 'sp
 let hist = null;
 function useHistory(rows, Y) {
   const sum = (a, f) => a.reduce((t, x) => t + f(x), 0), yr = rows.filter(p => p.year === Y);
-  hist = { yr, first: yr.at(-1) || null, sym: rows[0].sym, all: sum(rows, p => p.total), year: sum(yr, p => p.total),
+  const bought = yr.filter(p => !p.refund);
+  hist = { yr, first: bought.at(-1) || null, sym: rows[0].sym, all: sum(rows, p => p.total), year: sum(yr, p => p.total),
            yFull: sum(yr, p => Math.max(p.orig, p.total)), ySaved: sum(yr, p => Math.max(0, p.orig - p.total)) };
 }
 const histPicker = (label, open) => `<details${open ? ' open' : ''}><summary>${label}</summary><div class="how">
@@ -422,6 +424,7 @@ function receipt(D) {
     const hrsOf = Object.fromEntries((D.played || []).map(x => [norm(x[0]), x[1]]));
     const hrs = hist.yr.flatMap(p => p.items).reduce((t, it) => t + (hrsOf[norm(it)] || 0), 0);
     const lines = p => {
+      if (p.refund) return row('Refund: ' + esc(p.items.join(', ')), '−' + m(-p.total));
       if (p.items.length === 1) return row(esc(p.items[0]), m(p.total));
       const w = p.items.map(it => price[norm(it)]);
       if (w.every(Boolean)) { approx = true; return splitTotal(p.total, w).map((v, j) => row(esc(p.items[j]), '~' + m(v))).join(''); }
