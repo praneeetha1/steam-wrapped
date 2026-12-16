@@ -383,8 +383,8 @@ function played(D) {
   const head = D.hours >= 100 ? 'You played a lot!' : D.hours >= 20 ? 'You played a fair bit' : 'A quiet one on Steam';
   return `<h1>${head}</h1><div class="huge">${odo(D.hours)}</div><h2>hours of Steam ${D.has_dates ? 'in ' + D.year : 'all time'}</h2>
     <div class="tiles"><div><b>${odo(D.n_games)}</b>${D.n_games === 1 ? 'game' : 'games'} played</div><div><b>${odo(D.days)}</b>days, non-stop</div><div><b>${odo(D.episodes)}</b>anime episodes</div></div>
-    ${yr ? `<div class="months" aria-label="Games played each month">${D.months.map((n, i) => `<div><i class="${i === bi ? 'pk' : ''}" style="height:${Math.max(4, 100 * n / mx)}%"></i>${'JFMAMJJASOND'[i]}</div>`).join('')}</div>
-      <p class="small">${MONTHS[bi]} was your busiest month. Games are counted in the month you last played them.</p>`
+    ${yr ? `<div class="months" aria-label="${D.exact_year ? 'Hours played' : 'Games played'} each month">${D.months.map((n, i) => `<div><i class="${i === bi ? 'pk' : ''}" style="height:${Math.max(4, 100 * n / mx)}%"></i>${'JFMAMJJASOND'[i]}</div>`).join('')}</div>
+      <p class="small">${MONTHS[bi]} was your busiest month. ${D.exact_year ? `Hours played each month, from Steam's own records.` : 'Games are counted in the month you last played them.'}</p>`
       : `<p class="small">All time. Add your play history file on the first screen to see ${D.year} alone.</p>`}`;
 }
 function taste(D) {

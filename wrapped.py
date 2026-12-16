@@ -115,13 +115,24 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
         for g in allg:
             g["price"] = prices.get(g["appid"], {}).get("full", 0.0)
 
-    has_dates = any(g["year"] for g in allg)
-    games = [g for g in allg if g["year"] == year] if has_dates else allg
-    if has_dates and not any(g["hours"] > 0 for g in games):   # nothing played this year: show the all-time version instead of an empty one
-        has_dates, games = False, allg
-    ranked = [g for g in games if g["hours"] > 0]              # top lists never show a game with no playtime
-    total = sum(g["hours"] for g in games)
     lifetime = sum(g["hours"] for g in user["games"])
+    R = user.get("replay")   # Steam's own Year in Review: exact hours per game for the year
+    exact = bool(R)
+    if exact:
+        mine = {g["appid"]: g for g in allg}
+        games = [mine.get(a) or {"appid": a, "name": c.name[row[a]] if a in row else f"app {a}", "hours": 0, "median_h": 0, "top_pct": None,
+                                 "price": 0.0, "tags": [], "image": c.header_image[row[a]] if a in row else None, "tag_share": [],
+                                 "genres": [], "shared": True} for a in R["games"]]
+        # year hours drive every list; lifetime hours stay for "Top X% of players", ghosted and the first-game screen
+        games = sorted((g | {"life": g["hours"], "hours": R["games"][g["appid"]]} for g in games), key=lambda g: -g["hours"])
+        has_dates = True
+    else:
+        has_dates = any(g["year"] for g in allg)
+        games = [g for g in allg if g["year"] == year] if has_dates else allg
+        if has_dates and not any(g["hours"] > 0 for g in games):   # nothing played this year: show the all-time version instead of an empty one
+            has_dates, games = False, allg
+    ranked = [g for g in games if g["hours"] > 0]              # top lists never show a game with no playtime
+    total = R["hours"] if exact else sum(g["hours"] for g in games)
     played = [g for g in games if g["hours"] >= 1]
 
     tag_w = {}
@@ -147,9 +158,13 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
     if match and match["appid"] in row:
         match["game_image"] = c.header_image[row[match["appid"]]]  # official store banner, fallback when no portrait is set
 
-    months = Counter(datetime.fromtimestamp(g["last_played"], timezone.utc).month for g in games if g.get("last_played")) if has_dates else Counter()
-    ghosted = [g for g in games if g["median_h"] and 0.5 <= g["hours"] < 0.3 * g["median_h"]]
-    ghosted.sort(key=lambda g: g["hours"] / g["median_h"])
+    if exact:   # hours played in each month
+        months = Counter({i + 1: h for i, h in enumerate(R["months"]) if h})
+    else:       # estimate: games counted in the month they were last played
+        months = Counter(datetime.fromtimestamp(g["last_played"], timezone.utc).month for g in games if g.get("last_played")) if has_dates else Counter()
+    life = lambda g: g.get("life", g["hours"])
+    ghosted = [g for g in games if g["median_h"] and 0.5 <= life(g) < 0.3 * g["median_h"]]
+    ghosted.sort(key=lambda g: life(g) / g["median_h"])
 
     paid = [g for g in games if not g.get("shared")]
     value = sum(g["price"] for g in paid)
@@ -179,14 +194,15 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
         r["image"] = img.get(r["game"])
     t = [x["tag"] for x in taste] + ["Gamer"] * 3
     return {
-        "year": year, "exact_year": False, "has_dates": has_dates,
+        "year": year, "exact_year": exact, "has_dates": has_dates,
+        "sessions": R and R["sessions"], "streak": R and R["streak"], "new_games": R and R["new"],
         "hours": round(total), "days": round(total / 24, 1), "episodes": round(total / 0.4), "lifetime_hours": round(lifetime),
         "n_games": len(games), "n_serious": sum(g["hours"] >= 10 for g in games), "n_shared": sum(bool(g.get("shared")) and g["price"] > 0 for g in games),   # free games, demos and playtests aren't "borrowed"
         "top3": [{k: g[k] for k in ("name", "hours", "top_pct", "tags", "tag_share", "image")} | {"share": round(100 * g["hours"] / total)} for g in ranked[:3]],
         "top5": [{k: g[k] for k in ("name", "hours", "image")} for g in ranked[:5]],
         "genres": genre_share(ranked),
         "played": [[g["name"], g["hours"], g["image"]] for g in allg],  # lets the page give hours for the first purchase of the year
-        "months": [months.get(m, 0) for m in range(1, 13)], "busiest": MONTHS[max(months, key=months.get) - 1] if months else None,
+        "months": [round(months.get(m, 0), 1) for m in range(1, 13)], "busiest": MONTHS[max(months, key=months.get) - 1] if months else None,
         "taste": taste,
         "character": {"match": match, "habit": habit[0], "habit_line": habit[1]},
         "currency": currency,
@@ -196,7 +212,7 @@ def build(user, c, X, vocab, year, prices=None, currency="USD"):
                               for g in sorted(paid, key=lambda g: -g["price"]) if g["price"] > 0],
                     "best_value": {"name": best["name"], "per_hour": round(best["price"] / best["hours"], 2)} if best else None},
         "wishlist": wishlist,
-        "ghosted": [{"name": g["name"], "hours": g["hours"], "median_h": g["median_h"]} for g in ghosted[:3]],
+        "ghosted": [{"name": g["name"], "hours": life(g), "median_h": g["median_h"]} for g in ghosted[:3]],
         "title": f"{t[0]} {t[1]}: The {t[2]} Chronicles",
         "next": nxt,
     }

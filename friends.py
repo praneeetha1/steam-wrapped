@@ -6,7 +6,7 @@ Drop a friend's localconfig.vdf in data/friends/<their name>/ to get their numbe
 import json, os, sys
 from datetime import datetime
 from probe import STEAM, STEAM_KEY, call
-from fetch_user import FetchError, fetch_user
+from fetch_user import FetchError, fetch_replay, fetch_user
 from recommend import load_catalog
 from wrapped import build
 from import_localconfig import parse_vdf, apps_from
@@ -47,6 +47,7 @@ if __name__ == "__main__":
         p = f"data/friends/{u['name']}/localconfig.vdf"   # a friend's own file, if they sent one: gives last-played dates
         if os.path.exists(p):
             merge_local(u, {str(k): v for k, v in apps_from(parse_vdf(open(p, encoding="utf-8", errors="replace").read())).items()})
+        u["replay"] = fetch_replay(u["steamid"], year)
         W = build(u, c, X, vocab, year)
         out["friends"].append({"name": u["name"], "since": since} | slim(W))
         print(f"{u['name']:24} since {since}  {W['hours']} h  {W['n_games']} games  top: {W['top3'][0]['name'] if W['top3'] else '-'}")
