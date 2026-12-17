@@ -356,7 +356,19 @@ const histPicker = (label, open) => `<details${open ? ' open' : ''}><summary>${l
 const money = (sym, v, d = 0) => `${sym} ${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d })}`;
 const cash = (D, v, d = 0) => { const o = { maximumFractionDigits: d, minimumFractionDigits: d };
   try { return new Intl.NumberFormat(undefined, { ...o, style: 'currency', currency: D.currency || 'USD' }).format(v); } catch { return `${D.currency} ${v.toLocaleString(undefined, o)}`; } };
-const norm = s => String(s).toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+const norm = s => String(s).toLowerCase().replace(/[™®©]/g, '').replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// The purchase history has names only, no game ids. Some purchases are packages named differently from their games.
+const BUNDLES = { 'batman arkham collection': ['batman arkham asylum', 'batman arkham city', 'batman arkham knight'] };
+// Purchase name -> keys of `map` (a Map keyed by norm name): exact name, else the closest name that starts the same
+// ("RoboCop: Rogue City Alex Murphy Edition", "Cuphead & The Delicious Last Course", DLC -> its game).
+// ponytail: prefix guess can pick a sequel ("Outlast" -> "Outlast 2") when the bought game was never played; a store lookup by name would fix it
+function matchGames(map, item) {
+  return (BUNDLES[norm(item)] || [norm(item)]).map(k => map.has(k) ? k : [...map.keys()]
+    .filter(n => k.startsWith(n + ' ') || n.startsWith(k + ' ')).sort((a, b) => Math.abs(a.length - k.length) - Math.abs(b.length - k.length))[0]).filter(Boolean);
+}
+{ const m = new Map([['metro exodus', 1], ['robocop rogue city', 1], ['cuphead', 1], ['batman arkham knight', 1], ['outlast', 1]]);
+  console.assert(['Metro Exodus (Regular Ed. - Post Launch)', 'RoboCop: Rogue City Alex Murphy Edition', 'Cuphead & The Delicious Last Course', 'Batman™: Arkham Collection', 'OUTLAST']
+    .map(i => matchGames(m, i).join()).join('|') === 'metro exodus|robocop rogue city|cuphead|batman arkham knight|outlast', 'matchGames'); }
 const img = (src, cls) => `<span class="cov ${cls}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // Odometer: each digit is a wheel of 0-9 twice over, so it spins past at least one full turn before landing. Separators stay put.
@@ -374,7 +386,7 @@ function firstGame(D) {
   const Y = D.year, top = `<p class="eyebrow">Your first game of ${Y}</p>`;
   if (!hist) return `${top}<h1>Which game kicked off your ${Y}?</h1><p class="sub">Steam doesn't record when you first played something, but your purchase history shows what you bought first.</p>${histPicker('Add your purchase history', true)}<p class="small">Or skip ahead with the arrow.</p>`;
   if (!hist.first) return `${top}<h1>You didn't buy a single game in ${Y}.</h1><p class="sub">Your library carried the whole year.</p>`;
-  const f = hist.first, name = f.items[0], p = (D.played || []).find(x => norm(x[0]) === norm(name)), h = p ? p[1] : 0;
+  const f = hist.first, name = f.items[0], pm = new Map((D.played || []).map(x => [norm(x[0]), x])), p = pm.get(matchGames(pm, name)[0]), h = p ? p[1] : 0;
   return `${top}${img(p && p[2], 'wide')}<h1>${esc(name)}</h1><p>Bought on ${esc(f.date.replace(/,?\s*\d{4}/, ''))}${f.items.length > 1 ? `, with ${f.items.length - 1} more` : ''}</p>
     <div class="chip"><b>${odo(h)} h</b><span>${h ? 'played since.' : 'played since. Still in the wrapper.'}</span></div><p class="small">From your purchase history.</p>`;
 }
@@ -424,22 +436,23 @@ function receipt(D) {
   if (hist) {
     const m = (v, d) => money(hist.sym, v, d);
     // Steam gives one total per purchase. For games bought together, split it by each game's store price; if a price is unknown, show the group total.
-    const price = Object.fromEntries((D.receipt.items || []).map(g => [norm(g.name), g.price]));
+    const price = new Map((D.receipt.items || []).map(g => [norm(g.name), g.price]));
     let approx = false;
     // cost per hour counts only the hours of the games on this receipt, not borrowed or older games
-    const hrsOf = Object.fromEntries((D.played || []).map(x => [norm(x[0]), x[1]]));
-    const hrs = hist.mine.flatMap(p => p.items).reduce((t, it) => t + (hrsOf[norm(it)] || 0), 0);
+    const hrsOf = new Map((D.played || []).map(x => [norm(x[0]), x[1]])), bought = hist.mine.flatMap(p => p.items);
+    const found = new Set(bought.flatMap(it => matchGames(hrsOf, it)));   // a Set, so a game and its DLC count its hours once
+    const hrs = [...found].reduce((t, k) => t + hrsOf.get(k), 0), nPlayed = bought.filter(it => matchGames(hrsOf, it).length).length;
     const lines = p => {
       if (p.refund) return row('Refund: ' + esc(p.items.join(', ')), '−' + m(-p.total));
       if (p.gift) return row('Gift: ' + esc(p.items.join(', ')), m(p.total));
       if (p.items.length === 1) return row(esc(p.items[0]), m(p.total));
-      const w = p.items.map(it => price[norm(it)]);
+      const w = p.items.map(it => price.get(matchGames(price, it)[0]));
       if (w.every(Boolean)) { approx = true; return splitTotal(p.total, w).map((v, j) => row(esc(p.items[j]), '~' + m(v))).join(''); }
       return row(`${p.items.length} games bought together`, m(p.total)) + p.items.map(it => row('&nbsp;&nbsp;' + esc(it), '')).join('');
     };
     body = (hist.yr.length ? hist.yr.map(lines).join('') : row(`Nothing bought in ${Y}`, ''))
       + '<hr>' + row(`Subtotal, paid in ${Y}`, m(hist.year), 'b') + row('At full price', m(hist.yFull)) + row('You saved', '−' + m(hist.ySaved))
-      + '<hr>' + row('Paid all time', m(hist.all)) + (hrs >= 1 ? row('Per hour, these games', m(hist.year / hrs, 2)) : '') + row('Total fun', (D.hours_mode === 'exact' ? '' : '~') + D.hours + ' h', 'tot');
+      + '<hr>' + row('Paid all time', m(hist.all)) + (hrs >= 1 ? row(`Per hour, the ${nPlayed} of ${bought.length} played`, m(hist.year / hrs, 2)) : '') + row('Total fun', (D.hours_mode === 'exact' ? '' : '~') + D.hours + ' h', 'tot');
     foot = `From your purchase history. Keys from other shops, gifts and borrowed games aren't in it.${approx ? ' ~ means bought together in one purchase: Steam gives one total, split here by each game\'s store price.' : ''}`;
   } else {
     const it = D.receipt.items || [], shown = it.slice(0, 12), rest = it.slice(12), bv = D.receipt.best_value;
